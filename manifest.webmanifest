@@ -1,16 +1,16 @@
 {
-  "background_color":"#f1f5f9",
+  "background_color":"#ffffff",
   "description":"A little more about me, Andrés Bedoya - Javascript Software Engineer",
   "display": "standalone",
   "lang":"en-US",
   "name":"Andres Bedoya",
   "short_name":"srhart",
   "start_url":"/",
-  "theme_color":"#f1f5f9",
+  "theme_color":"#ffffff",
   "icons":[
      {
         "src":"./images/icon-192x192.png",
-        "sizes":"96x96",
+        "sizes":"192x192",
         "type":"image/png"
      },
      {

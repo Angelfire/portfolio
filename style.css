@@ -6,7 +6,7 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 800;
-  src: url(https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono:vf@latest/latin-wght-normal.woff2)
+  src: url(https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono:vf@5.2.8/latin-wght-normal.woff2)
     format("woff2-variations");
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
@@ -26,7 +26,6 @@
   --text-muted: light-dark(#666666, #c9c9c9);
   --border: light-dark(darkgrey, #3a3a3a);
   --link: light-dark(#000000, #fafafa);
-  --dashed: light-dark(#262626, #5a5a5a);
   --contrib-empty: light-dark(#ebedf0, #161616);
   --contrib-l1: light-dark(#9be9a8, #0e4429);
   --contrib-l2: light-dark(#40c463, #006d32);
@@ -90,7 +89,7 @@ p {
      ========================================================================== */
 #canvas {
   display: none;
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
 }
@@ -130,6 +129,7 @@ p {
 
 .srsubtitle {
   font-size: large;
+  font-weight: bold;
   margin: 0;
   text-transform: uppercase;
 }
@@ -140,15 +140,7 @@ section {
 }
 
 h2 {
-  font-size: 24px;
-}
-
-h2 {
-  font-size: larger;
-  font-weight: bold;
-}
-
-h3 {
+  margin-block: 1em;
   font-weight: bold;
   font-family: "JetBrains Mono Variable", monospace;
   font-size: larger;
@@ -176,23 +168,6 @@ a {
   font-size: 12px;
 }
 
-.dashed-line {
-  flex: 1 1 0;
-  min-height: 6px;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    transparent 4px,
-    var(--dashed) 5px,
-    var(--dashed) 6px
-  );
-  background-repeat: repeat-x;
-  background-size: 6px 1px;
-  background-position: 0 48%;
-}
-
 /* Now Playing */
 .srnowplaying {
   display: flex;
@@ -204,14 +179,18 @@ a {
 
 /* Contributions */
 .srcontributions {
-  h3 {
+  h2 {
     margin-bottom: 12px;
   }
 }
 
 .contributions-graph {
-  --cell-size: 5.5px;
   --cell-gap: 1px;
+  /* Fit 52 weeks inside the viewport minus the 20px container margins */
+  --cell-size: min(
+    5.5px,
+    calc((100vw - 40px - (var(--weeks, 52) - 1) * var(--cell-gap)) / var(--weeks, 52))
+  );
   display: grid;
   grid-template-columns: repeat(var(--weeks, 52), var(--cell-size));
   grid-template-rows: repeat(7, var(--cell-size));
@@ -251,8 +230,12 @@ a {
   background-color: var(--contrib-l4);
 }
 
+.contrib-cell.is-future {
+  opacity: 0.3;
+}
+
 .contributions-summary {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
   margin-top: 8px;
 }
@@ -287,13 +270,15 @@ a {
 
 .equalizer .bar {
   width: 3px;
+  height: 6px;
   background-color: var(--equalizer);
   border-radius: 1px;
   animation: equalizer 0.8s ease-in-out infinite alternate;
-}
 
-.nowplaying-text {
-  opacity: 0.6;
+  &:nth-child(2) { animation-delay: 0.15s; }
+  &:nth-child(3) { animation-delay: 0.3s; }
+  &:nth-child(4) { animation-delay: 0.45s; }
+  &:nth-child(5) { animation-delay: 0.6s; }
 }
 
 @keyframes equalizer {
@@ -328,7 +313,7 @@ a {
 
   p {
     color: var(--text-muted);
-    font-size: 10px;
+    font-size: 11px;
     margin-top: 12px;
   }
 }
@@ -339,13 +324,12 @@ a {
   gap: 8px;
 
   p {
-    font-size: 9px;
+    font-size: 11px;
   }
 }
 
 .animate-blink {
   animation: blink 1s step-end infinite;
-  font-size: 10px;
 }
 
 @keyframes blink {
@@ -402,10 +386,6 @@ a {
     justify-content: space-between;
   }
 
-  .animate-blink {
-    font-size: 12px;
-  }
-
   .srfooter-left {
     p {
       font-size: 12px;
@@ -421,6 +401,13 @@ a {
   .container {
     margin-right: 0;
     padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .equalizer .bar,
+  .animate-blink {
+    animation: none;
   }
 }
 

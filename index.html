@@ -7,33 +7,34 @@
     <title>Andrés Bedoya - Sr. Hart</title>
     <link rel="canonical" href="https://srhart.co/" />
     <link rel="icon" href="./images/favicon-32x32.png" type="image/png" />
-    <link rel="apple-touch-icon" href="./images/favicon-32x32.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="512x512" href="./images/icon-512x512.png" />
     <meta name="description" content="A little more about me, Andrés Bedoya - Javascript Software Engineer" />
     <meta name="keywords" content="Andres Bedoya, React, JavaScript, NextJS, Astro, HTML, CSS, Tailwind" />
-    <meta name="theme-color" content="#f1f5f9A" />
-    <link rel="stylesheet" href="./style.css?v=1.1.1" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" crossorigin
+        href="https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono:vf@5.2.8/latin-wght-normal.woff2" />
+    <link rel="stylesheet" href="./style.css?v=1.2.0" />
     <meta property="og:title" content="Andrés Bedoya - Sr. Hart" />
     <meta property="og:site_name" content="SrHart" />
     <meta property="og:url" content="https://srhart.co/" />
     <meta property="og:description" content="A little more about me, Andrés Bedoya - Javascript Software Engineer" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://srhart.co/images/og.png" />
-    <meta property="twitter:domain" content="https://srhart.co/" />
-    <meta property="twitter:url" content="https://srhart.co/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:domain" content="srhart.co" />
+    <meta name="twitter:url" content="https://srhart.co/" />
     <meta name="twitter:title" content="Andrés Bedoya - Sr. Hart" />
     <meta name="twitter:description" content="A little more about me, Andrés Bedoya - Javascript Software Engineer" />
     <meta name="twitter:image" content="https://srhart.co/images/og.png" />
     <meta name="twitter:image:alt" content="Andrés Bedoya - Sr. Hart" />
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <script type="module" src="./script.js"></script>
+    <script type="module" src="./script.js?v=1.2.0"></script>
 </head>
 
 <body>
-    <canvas id="canvas"></canvas>
+    <canvas id="canvas" aria-hidden="true"></canvas>
     <div class="container">
         <header>
             <div class="srheader">
@@ -42,13 +43,13 @@
                         <h1 class="srname">Andrés Bedoya</h1>
                         <p class="sralias">/ Sr. Hart</p>
                     </div>
-                    <h2 class="srsubtitle">Senior Software Engineer</p>
+                    <p class="srsubtitle">Senior Software Engineer</p>
                 </div>
                 <img class="srlogo" src="./images/logo.svg" alt="logo Sr. Hart" height="16" width="48" />
             </div>
             <p class="srlocation">
                 Currently in Medellín, Colombia
-                <span class="mr-1">🇨🇴</span>
+                <span aria-hidden="true">🇨🇴</span>
             </p>
         </header>
         <main>
@@ -60,35 +61,35 @@
                 </p>
                 <p>
                     Blogger Evangelist at
-                    <a aria-label="Velocidad de Escape blog" rel="noopener noreferrer" target="_blank"
-                        href="https://www.velocidadescape.com/">Velocidad de Escape</a>.
+                    <a href="https://www.velocidadescape.com/" rel="noopener noreferrer"
+                        target="_blank">Velocidad de Escape</a>.
                 </p>
                 <p>
-                    Explore my work on <a aria-label="GitHub account" href="https://github.com/angelfire"
-                        rel="noopener noreferrer" target="_blank">
-                        GitHub</a>, follow my professional path on <a aria-label="LinkedIn account"
-                        href="https://www.linkedin.com/in/sabedoya" rel="noopener noreferrer" target="_blank">
-                        LinkedIn</a>, schedule a conversation via <a aria-label="Calcom account"
-                        href="https://cal.com/anbedoyag" rel="noopener noreferrer" target="_blank">
-                        CalCom</a>, or review my developer profile on <a aria-label="Google for Developers"
-                        href="https://g.dev/srhart" rel="noopener noreferrer" target="_blank">
-                        Google for Developers</a>.
+                    Explore my work on
+                    <a href="https://github.com/angelfire" rel="noopener noreferrer" target="_blank">GitHub</a>,
+                    follow my professional path on
+                    <a href="https://www.linkedin.com/in/sabedoya" rel="noopener noreferrer" target="_blank">LinkedIn</a>,
+                    schedule a conversation via
+                    <a href="https://cal.com/anbedoyag" rel="noopener noreferrer" target="_blank">Cal.com</a>,
+                    or review my developer profile on
+                    <a href="https://g.dev/srhart" rel="noopener noreferrer" target="_blank">Google for Developers</a>.
                 </p>
             </section>
             <section class="srnowplaying">
-                <div class="equalizer">
-                    <span class="bar" style="animation-delay: 0s;"></span>
-                    <span class="bar" style="animation-delay: 0.15s;"></span>
-                    <span class="bar" style="animation-delay: 0.3s;"></span>
-                    <span class="bar" style="animation-delay: 0.45s;"></span>
-                    <span class="bar" style="animation-delay: 0.6s;"></span>
+                <div class="equalizer" aria-hidden="true">
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                    <span class="bar"></span>
                 </div>
                 <span class="nowplaying-text">currently vibing to code & lo-fi beats</span>
             </section>
             <section class="srcontributions">
-                <h3>Contributions</h3>
+                <h2>Contributions</h2>
                 <div class="contributions-wrapper">
-                    <div id="contributions-graph" class="contributions-graph">
+                    <div id="contributions-graph" class="contributions-graph" role="img"
+                        aria-label="GitHub contributions graph">
                         <p class="contributions-loading">Loading contributions...</p>
                     </div>
                 </div>
@@ -97,14 +98,13 @@
         </main>
         <footer class="srfooter">
             <div class="srfooter-left">
-                <span class="">→</span>
-                <p>sr.hart@medellín:~$ echo \"building the future, one commit at a time\" <span
-                        class="animate-blink">|</span></p>
-
+                <span aria-hidden="true">→</span>
+                <p>sr.hart@medellín:~$ echo "building the future, one commit at a time"
+                    <span class="animate-blink" aria-hidden="true">|</span></p>
             </div>
             <div class="srfooter-right">
-                <p>2026 @Copyleft - All Wrongs Reserved - ◉_◉ Sr. Hart</p>
-                <div class="palette"></div>
+                <p><span id="current-year">2026</span> @Copyleft - All Wrongs Reserved - ◉_◉ Sr. Hart</p>
+                <div class="palette" aria-hidden="true"></div>
             </div>
         </footer>
     </div>

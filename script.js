@@ -1,177 +1,26 @@
-/*
+// ==========================================================================
+// Game of Life background
+// ==========================================================================
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
-const symbols = [
-  "|",
-  "&",
-  "^",
-  "~",
-  "<<",
-  ">>",
-  ">>>",
-  "|=",
-  "&=",
-  "^=",
-  "<<=",
-  ">>=",
-  ">>>=",
-  "<=",
-  ">=",
-  "<",
-  ">",
-  "!=",
-  "==",
-  "??=",
-  "||=",
-  "&&=",
-  "#",
-  "::",
-  "@",
-  "!",
-  "??",
-  ";",
-  ",",
-  "{}",
-  "[]",
-  "()",
-  "=>",
-  "&&",
-  "||",
-  "===",
-  "!==",
-  "++",
-  "--",
-  "+=",
-  "-=",
-  "*=",
-  "/=",
-  "%=",
-  "**",
-  "...",
-  "?:",
-  "??",
-  "?.",
-  "`${}`",
-];
-let symbolGrid = [];
-let lastTime = 0;
-const fps = 30;
-const fpsInterval = 1000 / fps;
 
-const themeColors = {
-  light: { bg: "#f0f0f0", symbol: "#d0d0d0", hover: "#505050" },
-  dark: { bg: "#1a1a1a", symbol: "#333333", hover: "#aaaaaa" },
-};
+const FPS = 18;
+const FRAME_INTERVAL = 1000 / FPS;
+const CELL_SIZE = 14;
+const CELL_INSET = 2;
+const MAX_STATE_HISTORY = 12;
 
-function getTheme() {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
-
-function getColors() {
-  return themeColors[getTheme()];
-}
-
-function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  generateSymbolGrid();
-}
-
-function generateSymbolGrid() {
-  const lineHeight = 20;
-  const symbolWidth = 30;
-  symbolGrid = [];
-
-  for (let y = 0; y < canvas.height; y += lineHeight) {
-    const row = [];
-    for (let x = 0; x < canvas.width; x += symbolWidth) {
-      row.push({
-        symbol: symbols[Math.floor(Math.random() * symbols.length)],
-        x,
-        y,
-        hovered: false,
-      });
-    }
-    symbolGrid.push(row);
-  }
-}
-
-function drawBackground() {
-  const colors = getColors();
-  ctx.fillStyle = colors.bg;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.font = "12px monospace";
-
-  symbolGrid.forEach((row) => {
-    row.forEach((s) => {
-      ctx.fillStyle = s.hovered ? colors.hover : colors.symbol;
-      ctx.fillText(s.symbol, s.x, s.y);
-    });
-  });
-}
-
-function handleMouseMove(event) {
-  const rect = canvas.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
-  const hoverRadius = 30;
-
-  symbolGrid.forEach((row) => {
-    row.forEach((symbol) => {
-      if (
-        Math.abs(symbol.x - x) < hoverRadius &&
-        Math.abs(symbol.y - y) < hoverRadius
-      ) {
-        symbol.hovered = true;
-      } else {
-        symbol.hovered = false;
-      }
-    });
-  });
-}
-
-function animate(currentTime) {
-  requestAnimationFrame(animate);
-
-  if (currentTime - lastTime < fpsInterval) return;
-
-  lastTime = currentTime;
-  drawBackground();
-}
-
-window.addEventListener("resize", resizeCanvas);
-canvas.addEventListener("mousemove", handleMouseMove);
-
-resizeCanvas();
-requestAnimationFrame(animate);
-*/
-
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
-const fps = 18;
-const fpsInterval = 1000 / fps;
-const cellSize = 14;
-
-let grid = [];
-let rows = 0;
-let cols = 0;
-let lastTime = 0;
-let generationCount = 0;
-let simulationStarted = false;
-let recentStates = [];
-
-const maxStateHistory = 12;
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const desktopQuery = window.matchMedia("(min-width: 768px)");
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const lifeColors = {
   light: {
-    bg: "#f4f1ea",
+    bg: "#ffffff",
     cell: "#1f2937",
     fading: "#94a3b8",
     grid: "rgba(15, 23, 42, 0.08)",
-    hudBg: "rgba(244, 241, 234, 0.88)",
+    hudBg: "rgba(255, 255, 255, 0.88)",
     hudText: "#1f2937",
   },
   dark: {
@@ -184,320 +33,288 @@ const lifeColors = {
   },
 };
 
-function getTheme() {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
+// "O" = alive cell, any other character = dead cell.
+const PATTERNS = {
+  gosperGliderGun: [
+    "........................O",
+    "......................O.O",
+    "............OO......OO............OO",
+    "...........O...O....OO............OO",
+    "OO........O.....O...OO",
+    "OO........O...O.OO....O.O",
+    "..........O.....O.......O",
+    "...........O...O",
+    "............OO",
+  ],
+  rPentomino: [".OO", "OO.", ".O."],
+  acorn: [".O.....", "...O...", "OO..OOO"],
+};
 
-function getColors() {
-  return lifeColors[getTheme()];
-}
+let rows = 0;
+let cols = 0;
+let grid = new Uint8Array(0);
+let nextGrid = new Uint8Array(0);
+let population = 0;
+let generation = 0;
+let recentStates = [];
+let lastTime = 0;
+let rafId = 0;
+let backgroundLayer = null;
+let viewportWidth = 0;
+let viewportHeight = 0;
 
-function createEmptyGrid(nextRows, nextCols) {
-  return Array.from({ length: nextRows }, () =>
-    Array.from({ length: nextCols }, () => 0),
-  );
-}
+const getColors = () => lifeColors[darkQuery.matches ? "dark" : "light"];
+const isEnabled = () => desktopQuery.matches;
+const shouldAnimate = () => isEnabled() && !reducedMotionQuery.matches;
 
-function seedPattern(targetGrid, originRow, originCol, pattern) {
-  pattern.forEach((patternRow, rowOffset) => {
-    patternRow.forEach((cell, colOffset) => {
-      const rowIndex = originRow + rowOffset;
-      const colIndex = originCol + colOffset;
-
-      if (
-        cell &&
-        rowIndex >= 0 &&
-        rowIndex < targetGrid.length &&
-        colIndex >= 0 &&
-        colIndex < targetGrid[0].length
-      ) {
-        targetGrid[rowIndex][colIndex] = 1;
+function seedPattern(originRow, originCol, pattern) {
+  pattern.forEach((line, rowOffset) => {
+    [...line].forEach((char, colOffset) => {
+      const row = originRow + rowOffset;
+      const col = originCol + colOffset;
+      if (char === "O" && row >= 0 && row < rows && col >= 0 && col < cols) {
+        grid[row * cols + col] = 1;
       }
     });
   });
 }
 
-function seedInitialPattern() {
-  const gosperGliderGun = [
-    [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0,
-      0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0,
-      0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-    [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-  ];
-  const rPentomino = [
-    [0, 1, 1],
-    [1, 1, 0],
-    [0, 1, 0],
-  ];
-  const acorn = [
-    [0, 1, 0, 0, 0, 0, 0],
-    [0, 0, 0, 1, 0, 0, 0],
-    [1, 1, 0, 0, 1, 1, 1],
-  ];
+function countPopulation() {
+  let total = 0;
+  for (let i = 0; i < grid.length; i += 1) total += grid[i];
+  return total;
+}
 
+// Cheap 32-bit hash of the live cells; used to detect loops/still lifes.
+function hashGrid() {
+  let hash = 2166136261;
+  for (let i = 0; i < grid.length; i += 1) {
+    if (grid[i]) hash = Math.imul(hash ^ i, 16777619);
+  }
+  return hash;
+}
+
+function seedSimulation() {
+  grid.fill(0);
   const centerRow = Math.floor(rows / 2);
   const centerCol = Math.floor(cols / 2);
 
-  seedPattern(
-    grid,
-    Math.max(2, centerRow - 12),
-    Math.max(2, centerCol - 20),
-    gosperGliderGun,
-  );
-  seedPattern(
-    grid,
-    Math.max(2, centerRow - 2),
-    Math.max(2, centerCol + 10),
-    rPentomino,
-  );
-  seedPattern(
-    grid,
-    Math.max(2, centerRow + 10),
-    Math.max(2, centerCol - 8),
-    acorn,
-  );
-}
+  seedPattern(Math.max(2, centerRow - 12), Math.max(2, centerCol - 20), PATTERNS.gosperGliderGun);
+  seedPattern(Math.max(2, centerRow - 2), Math.max(2, centerCol + 10), PATTERNS.rPentomino);
+  seedPattern(Math.max(2, centerRow + 10), Math.max(2, centerCol - 8), PATTERNS.acorn);
 
-function startSimulation() {
-  if (simulationStarted) {
-    return;
-  }
-
-  seedInitialPattern();
-  generationCount = 0;
-  lastTime = 0;
-  recentStates = [];
-  simulationStarted = true;
-  drawGrid();
-}
-
-function restartSimulation() {
-  grid = createEmptyGrid(rows, cols);
-  generationCount = 0;
-  lastTime = 0;
-  recentStates = [];
-  seedInitialPattern();
-}
-
-function resizeCanvas() {
-  const shouldAutoStart =
-    simulationStarted || document.readyState === "complete";
-
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  cols = Math.ceil(canvas.width / cellSize);
-  rows = Math.ceil(canvas.height / cellSize);
-  grid = createEmptyGrid(rows, cols);
-  generationCount = 0;
-  lastTime = 0;
-  simulationStarted = false;
-  recentStates = [];
-
-  if (shouldAutoStart) {
-    startSimulation();
-  }
-}
-
-function countNeighbors(row, col) {
-  let neighbors = 0;
-
-  for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
-    for (let colOffset = -1; colOffset <= 1; colOffset += 1) {
-      if (rowOffset === 0 && colOffset === 0) {
-        continue;
-      }
-
-      const nextRow = (row + rowOffset + rows) % rows;
-      const nextCol = (col + colOffset + cols) % cols;
-      neighbors += grid[nextRow][nextCol];
-    }
-  }
-
-  return neighbors;
-}
-
-function getGridSignature() {
-  return grid.map((row) => row.join("")).join("|");
+  generation = 0;
+  population = countPopulation();
+  recentStates = [hashGrid()];
 }
 
 function stepGrid() {
-  const nextGrid = grid.map((row) => [...row]);
-  const previousSignature = getGridSignature();
+  let nextPopulation = 0;
 
   for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const neighbors = countNeighbors(row, col);
-      const isAlive = grid[row][col] === 1;
+    const up = ((row - 1 + rows) % rows) * cols;
+    const mid = row * cols;
+    const down = ((row + 1) % rows) * cols;
 
-      if (isAlive && (neighbors < 2 || neighbors > 3)) {
-        nextGrid[row][col] = 0;
-      } else if (!isAlive && neighbors === 3) {
-        nextGrid[row][col] = 1;
-      }
+    for (let col = 0; col < cols; col += 1) {
+      const left = (col - 1 + cols) % cols;
+      const right = (col + 1) % cols;
+      const neighbors =
+        grid[up + left] + grid[up + col] + grid[up + right] +
+        grid[mid + left] + grid[mid + right] +
+        grid[down + left] + grid[down + col] + grid[down + right];
+
+      const alive = neighbors === 3 || (neighbors === 2 && grid[mid + col] === 1) ? 1 : 0;
+      nextGrid[mid + col] = alive;
+      nextPopulation += alive;
     }
   }
 
-  grid = nextGrid;
-  generationCount += 1;
+  [grid, nextGrid] = [nextGrid, grid];
+  population = nextPopulation;
+  generation += 1;
 
-  const nextSignature = getGridSignature();
-  recentStates.push(nextSignature);
-
-  if (recentStates.length > maxStateHistory) {
-    recentStates.shift();
+  const state = hashGrid();
+  if (population === 0 || recentStates.includes(state)) {
+    seedSimulation();
+    return;
   }
 
-  const hasRepeatedState = recentStates.slice(0, -1).includes(nextSignature);
-  const isStatic = nextSignature === previousSignature;
-
-  if (isStatic || hasRepeatedState || getPopulation() === 0) {
-    restartSimulation();
-  }
+  recentStates.push(state);
+  if (recentStates.length > MAX_STATE_HISTORY) recentStates.shift();
 }
 
-function getPopulation() {
-  return grid.reduce(
-    (total, row) => total + row.reduce((rowTotal, cell) => rowTotal + cell, 0),
-    0,
-  );
-}
-
-function drawHud() {
+// Static layer (background, grid lines, dead cells) rendered once per
+// resize/theme change instead of on every frame.
+function buildBackgroundLayer() {
   const colors = getColors();
-  const population = getPopulation();
-  const elapsedSeconds = generationCount / fps;
+  const dpr = window.devicePixelRatio || 1;
+  const layer = document.createElement("canvas");
+  layer.width = canvas.width;
+  layer.height = canvas.height;
+
+  const layerCtx = layer.getContext("2d");
+  layerCtx.scale(dpr, dpr);
+  layerCtx.fillStyle = colors.bg;
+  layerCtx.fillRect(0, 0, viewportWidth, viewportHeight);
+
+  layerCtx.strokeStyle = colors.grid;
+  layerCtx.lineWidth = 1;
+  layerCtx.beginPath();
+  for (let x = 0; x <= viewportWidth; x += CELL_SIZE) {
+    layerCtx.moveTo(x + 0.5, 0);
+    layerCtx.lineTo(x + 0.5, viewportHeight);
+  }
+  for (let y = 0; y <= viewportHeight; y += CELL_SIZE) {
+    layerCtx.moveTo(0, y + 0.5);
+    layerCtx.lineTo(viewportWidth, y + 0.5);
+  }
+  layerCtx.stroke();
+
+  layerCtx.globalAlpha = 0.18;
+  layerCtx.fillStyle = colors.fading;
+  layerCtx.beginPath();
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      layerCtx.rect(
+        col * CELL_SIZE + CELL_INSET,
+        row * CELL_SIZE + CELL_INSET,
+        CELL_SIZE - CELL_INSET * 2,
+        CELL_SIZE - CELL_INSET * 2,
+      );
+    }
+  }
+  layerCtx.fill();
+
+  backgroundLayer = layer;
+}
+
+function drawHud(colors) {
   const panelWidth = 168;
   const panelHeight = 62;
-  const panelX = canvas.width - panelWidth - 16;
-  const panelY = 16;
+  const right = viewportWidth - 16;
 
   ctx.fillStyle = colors.hudBg;
-  ctx.globalAlpha = 1;
-  ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
+  ctx.fillRect(right - panelWidth, 16, panelWidth, panelHeight);
 
   ctx.fillStyle = colors.hudText;
   ctx.font = '12px "JetBrains Mono Variable", monospace';
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText(`time ${elapsedSeconds.toFixed(1)}s`, canvas.width - 28, 28);
-  ctx.fillText(`population ${population}`, canvas.width - 28, 46);
-  ctx.textAlign = "left";
+  ctx.fillText(`generation ${generation}`, right - 12, 28);
+  ctx.fillText(`population ${population}`, right - 12, 46);
 }
 
-function drawGrid() {
+function draw() {
+  if (!isEnabled() || !backgroundLayer) return;
+
   const colors = getColors();
-  ctx.fillStyle = colors.bg;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(backgroundLayer, 0, 0);
 
-  ctx.strokeStyle = colors.grid;
-  ctx.lineWidth = 1;
-
-  for (let x = 0; x <= canvas.width; x += cellSize) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
-    ctx.stroke();
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = colors.cell;
+  ctx.beginPath();
+  for (let i = 0; i < grid.length; i += 1) {
+    if (!grid[i]) continue;
+    const row = Math.floor(i / cols);
+    const col = i - row * cols;
+    ctx.rect(
+      col * CELL_SIZE + CELL_INSET,
+      row * CELL_SIZE + CELL_INSET,
+      CELL_SIZE - CELL_INSET * 2,
+      CELL_SIZE - CELL_INSET * 2,
+    );
   }
-
-  for (let y = 0; y <= canvas.height; y += cellSize) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
-    ctx.stroke();
-  }
-
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const x = col * cellSize;
-      const y = row * cellSize;
-      const inset = 2;
-
-      ctx.fillStyle = grid[row][col] ? colors.cell : colors.fading;
-      ctx.globalAlpha = grid[row][col] ? 0.9 : 0.18;
-      ctx.fillRect(
-        x + inset,
-        y + inset,
-        cellSize - inset * 2,
-        cellSize - inset * 2,
-      );
-    }
-  }
-
+  ctx.fill();
   ctx.globalAlpha = 1;
-  drawHud();
+
+  drawHud(colors);
+}
+
+function animate(currentTime) {
+  rafId = requestAnimationFrame(animate);
+  if (currentTime - lastTime < FRAME_INTERVAL) return;
+
+  lastTime = currentTime;
+  stepGrid();
+  draw();
+}
+
+function stopAnimation() {
+  cancelAnimationFrame(rafId);
+  rafId = 0;
+}
+
+function syncAnimation() {
+  if (shouldAnimate()) {
+    if (!rafId) rafId = requestAnimationFrame(animate);
+  } else {
+    stopAnimation();
+  }
+}
+
+function setupCanvas() {
+  if (!isEnabled()) {
+    stopAnimation();
+    return;
+  }
+
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (width === viewportWidth && height === viewportHeight && backgroundLayer) {
+    syncAnimation();
+    return;
+  }
+
+  const dpr = window.devicePixelRatio || 1;
+  viewportWidth = width;
+  viewportHeight = height;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+
+  cols = Math.ceil(width / CELL_SIZE);
+  rows = Math.ceil(height / CELL_SIZE);
+  grid = new Uint8Array(rows * cols);
+  nextGrid = new Uint8Array(rows * cols);
+
+  seedSimulation();
+  buildBackgroundLayer();
+  draw();
+  syncAnimation();
 }
 
 function handleCanvasClick(event) {
   const rect = canvas.getBoundingClientRect();
-  const col = Math.floor((event.clientX - rect.left) / cellSize);
-  const row = Math.floor((event.clientY - rect.top) / cellSize);
+  const col = Math.floor((event.clientX - rect.left) / CELL_SIZE);
+  const row = Math.floor((event.clientY - rect.top) / CELL_SIZE);
+  if (row < 0 || row >= rows || col < 0 || col >= cols) return;
 
-  if (row >= 0 && row < rows && col >= 0 && col < cols) {
-    grid[row][col] = grid[row][col] ? 0 : 1;
-    drawGrid();
-  }
+  const index = row * cols + col;
+  grid[index] = grid[index] ? 0 : 1;
+  population += grid[index] ? 1 : -1;
+  draw();
 }
 
-function animate(currentTime) {
-  requestAnimationFrame(animate);
-
-  if (!simulationStarted) {
-    return;
-  }
-
-  if (currentTime - lastTime < fpsInterval) {
-    return;
-  }
-
-  lastTime = currentTime;
-  stepGrid();
-  drawGrid();
-}
-
-window.addEventListener("resize", resizeCanvas);
+let resizeTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(setupCanvas, 150);
+});
 canvas.addEventListener("click", handleCanvasClick);
-window
-  .matchMedia("(prefers-color-scheme: dark)")
-  .addEventListener("change", drawGrid);
-window.addEventListener("load", startSimulation);
+darkQuery.addEventListener("change", () => {
+  if (!isEnabled()) return;
+  buildBackgroundLayer();
+  draw();
+});
+desktopQuery.addEventListener("change", setupCanvas);
+reducedMotionQuery.addEventListener("change", syncAnimation);
 
-resizeCanvas();
-drawGrid();
-requestAnimationFrame(animate);
+setupCanvas();
 
 // ==========================================================================
 // GitHub Contributions Graph
@@ -505,20 +322,26 @@ requestAnimationFrame(animate);
 const GITHUB_USERNAME = "angelfire";
 const WEEKS_TO_SHOW = 52;
 
+// Local YYYY-MM-DD (toISOString() would shift the date for UTC+ visitors).
+function toDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 async function fetchContributions(username) {
-  const cachedRes = await fetch("/contributions-cache.json", {
-    cache: "no-store",
-  });
-  if (cachedRes.ok) {
-    const cachedPayload = await cachedRes.json();
-    if (cachedPayload?.data) {
-      return cachedPayload.data;
+  try {
+    const cachedRes = await fetch("/contributions-cache.json", { cache: "no-cache" });
+    if (cachedRes.ok) {
+      const cachedPayload = await cachedRes.json();
+      if (cachedPayload?.data) return cachedPayload.data;
     }
+  } catch {
+    // Fall through to the live API.
   }
 
-  const apiRes = await fetch(
-    `https://github-contributions-api.jogruber.de/v4/${username}`,
-  );
+  const apiRes = await fetch(`https://github-contributions-api.jogruber.de/v4/${username}`);
   if (!apiRes.ok) throw new Error("Failed to fetch contributions");
   return apiRes.json();
 }
@@ -530,74 +353,65 @@ function renderContributionsGraph(data) {
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const todayKey = toDateKey(today);
 
-  // Find the Sunday that starts the grid (WEEKS_TO_SHOW weeks ago)
+  // The grid starts on the Sunday WEEKS_TO_SHOW weeks ago.
   const startDate = new Date(today);
-  startDate.setDate(
-    startDate.getDate() - startDate.getDay() - (WEEKS_TO_SHOW - 1) * 7,
-  );
-  const startStr = startDate.toISOString().slice(0, 10);
-  const todayStr = today.toISOString().slice(0, 10);
+  startDate.setDate(startDate.getDate() - startDate.getDay() - (WEEKS_TO_SHOW - 1) * 7);
 
-  // Build a map from API data
-  const contribMap = {};
-  for (const entry of data.contributions) {
-    contribMap[entry.date] = entry;
-  }
+  const contribMap = new Map(data.contributions.map((entry) => [entry.date, entry]));
+  const dateFormatter = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 
-  graph.innerHTML = "";
-  graph.style.setProperty("--weeks", WEEKS_TO_SHOW);
-
+  const fragment = document.createDocumentFragment();
   let totalContributions = 0;
-  const totalDays = WEEKS_TO_SHOW * 7;
 
-  for (let i = 0; i < totalDays; i++) {
+  for (let i = 0; i < WEEKS_TO_SHOW * 7; i += 1) {
     const cellDate = new Date(startDate);
     cellDate.setDate(startDate.getDate() + i);
-    const dateStr = cellDate.toISOString().slice(0, 10);
-    const entry = contribMap[dateStr];
-    const count = entry ? entry.count : 0;
-    const level = entry ? entry.level : 0;
-    const isFuture = dateStr > todayStr;
-
-    if (!isFuture) {
-      totalContributions += count;
-    }
-
+    const dateKey = toDateKey(cellDate);
     const cell = document.createElement("div");
-    cell.className = isFuture ? "contrib-cell" : "contrib-cell contrib-tooltip";
-    cell.dataset.level = isFuture ? "0" : String(level);
 
-    if (!isFuture) {
-      cell.dataset.tooltip = `${count} contribution${count !== 1 ? "s" : ""} on ${cellDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+    if (dateKey > todayKey) {
+      cell.className = "contrib-cell is-future";
+      cell.dataset.level = "0";
+    } else {
+      const entry = contribMap.get(dateKey);
+      const count = entry?.count ?? 0;
+      totalContributions += count;
+      cell.className = "contrib-cell contrib-tooltip";
+      cell.dataset.level = String(entry?.level ?? 0);
+      cell.dataset.tooltip = `${count} contribution${count === 1 ? "" : "s"} on ${dateFormatter.format(cellDate)}`;
     }
 
-    if (isFuture) {
-      cell.style.opacity = "0.3";
-    }
-
-    graph.appendChild(cell);
+    fragment.appendChild(cell);
   }
 
-  const currentYear = today.getFullYear();
-  const yearTotal = data.total[currentYear] || totalContributions;
+  graph.style.setProperty("--weeks", WEEKS_TO_SHOW);
+  graph.replaceChildren(fragment);
 
-  if (summary) {
-    summary.textContent = `${yearTotal} contributions in ${currentYear}`;
-  }
+  const summaryText = `${totalContributions.toLocaleString("en-US")} contributions in the last year`;
+  graph.setAttribute("aria-label", `GitHub contributions graph: ${summaryText}`);
+  if (summary) summary.textContent = summaryText;
 }
 
 async function initContributions() {
+  const graph = document.getElementById("contributions-graph");
   try {
-    const data = await fetchContributions(GITHUB_USERNAME);
-    renderContributionsGraph(data);
+    renderContributionsGraph(await fetchContributions(GITHUB_USERNAME));
   } catch {
-    const graph = document.getElementById("contributions-graph");
     if (graph) {
-      graph.innerHTML =
-        '<p class="contributions-loading">Could not load contributions</p>';
+      graph.innerHTML = '<p class="contributions-loading">Could not load contributions</p>';
+      graph.setAttribute("aria-label", "GitHub contributions graph unavailable");
     }
   }
 }
 
 initContributions();
+
+// Footer year
+const yearEl = document.getElementById("current-year");
+if (yearEl) yearEl.textContent = String(new Date().getFullYear());
