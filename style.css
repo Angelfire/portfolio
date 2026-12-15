@@ -89,6 +89,61 @@ p {
   left: 0;
 }
 
+/* Simulation HUD: stats + starting pattern picker (desktop only) */
+.life-hud {
+  display: none;
+  position: fixed;
+  top: 32px;
+  right: 32px;
+  z-index: 5;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  font-size: 12px;
+}
+
+.life-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  b {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.life-patterns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+
+  button {
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+
+    &:hover {
+      color: var(--text);
+      border-color: var(--text-muted);
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+  }
+}
+
 .container {
   position: absolute;
   background-color: var(--bg);
@@ -493,7 +548,10 @@ a {
     }
   }
 
-  @media (min-width: 768px) {
+  .life-hud {
+    display: flex;
+  }
+
   /* Solid card over the simulation: no cells bleeding through the text */
   .container {
     margin: 32px;
@@ -513,7 +571,8 @@ a {
   .contrib-ring,
   .contrib-tip,
   .contrib-month,
-  .contributions-legend button {
+  .contributions-legend button,
+  .life-patterns button {
     transition: none;
   }
 }

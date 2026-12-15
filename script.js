@@ -4,7 +4,7 @@
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
-const FPS = 18;
+const FPS = 10;
 const FRAME_INTERVAL = 1000 / FPS;
 const CELL_SIZE = 14;
 const CELL_INSET = 2;
@@ -21,9 +21,6 @@ const lifeColors = {
     newborn: "#1f6aa8",
     fading: "#b8b6ad",
     grid: "rgba(40, 40, 30, 0.07)",
-    hudBg: "#f4f3ef",
-    hudBorder: "#d6d4cc",
-    hudText: "#23231f",
   },
   dark: {
     bg: "#0a0a0a",
@@ -31,9 +28,6 @@ const lifeColors = {
     newborn: "#5aa9e6",
     fading: "#2a2a2a",
     grid: "rgba(250, 250, 250, 0.08)",
-    hudBg: "#0a0a0a",
-    hudBorder: "#2e2e2e",
-    hudText: "#fafafa",
   },
 };
 
@@ -66,6 +60,12 @@ let rafId = 0;
 let backgroundLayer = null;
 let viewportWidth = 0;
 let viewportHeight = 0;
+let currentPattern = "all";
+
+const lifeHud = document.querySelector(".life-hud");
+const lifeGeneration = document.getElementById("life-generation");
+const lifePopulation = document.getElementById("life-population");
+const patternButtons = lifeHud.querySelectorAll("[data-pattern]");
 
 const getColors = () => lifeColors[darkQuery.matches ? "dark" : "light"];
 const isEnabled = () => desktopQuery.matches;
@@ -104,9 +104,24 @@ function seedSimulation() {
   const centerRow = Math.floor(rows / 2);
   const centerCol = Math.floor(cols / 2);
 
-  seedPattern(Math.max(2, centerRow - 12), Math.max(2, centerCol - 20), PATTERNS.gosperGliderGun);
-  seedPattern(Math.max(2, centerRow - 2), Math.max(2, centerCol + 10), PATTERNS.rPentomino);
-  seedPattern(Math.max(2, centerRow + 10), Math.max(2, centerCol - 8), PATTERNS.acorn);
+  if (currentPattern === "all") {
+    seedPattern(Math.max(2, centerRow - 12), Math.max(2, centerCol - 20), PATTERNS.gosperGliderGun);
+    seedPattern(Math.max(2, centerRow - 2), Math.max(2, centerCol + 10), PATTERNS.rPentomino);
+    seedPattern(Math.max(2, centerRow + 10), Math.max(2, centerCol - 8), PATTERNS.acorn);
+  } else {
+    // A single pattern goes in the middle of the area the card doesn't cover,
+    // so you can watch it from generation 0.
+    const pattern = PATTERNS[currentPattern];
+    const height = pattern.length;
+    const width = Math.max(...pattern.map((line) => line.length));
+    const cardRight = Math.ceil(document.querySelector(".container").getBoundingClientRect().right / CELL_SIZE);
+    const freeCols = cols - cardRight;
+    // Too narrow to fit whole: push it against the right edge so most stays visible.
+    const originCol = freeCols >= width + 4
+      ? cardRight + Math.floor((freeCols - width) / 2)
+      : cols - width - 2;
+    seedPattern(Math.max(0, centerRow - Math.floor(height / 2)), Math.max(0, originCol), pattern);
+  }
 
   generation = 0;
   population = countPopulation();
@@ -194,23 +209,9 @@ function buildBackgroundLayer() {
   backgroundLayer = layer;
 }
 
-function drawHud(colors) {
-  const panelWidth = 168;
-  const panelHeight = 62;
-  const right = viewportWidth - 32;
-
-  ctx.fillStyle = colors.hudBg;
-  ctx.fillRect(right - panelWidth, 32, panelWidth, panelHeight);
-  ctx.strokeStyle = colors.hudBorder;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(right - panelWidth + 0.5, 32.5, panelWidth - 1, panelHeight - 1);
-
-  ctx.fillStyle = colors.hudText;
-  ctx.font = '12px "JetBrains Mono Variable", monospace';
-  ctx.textAlign = "right";
-  ctx.textBaseline = "top";
-  ctx.fillText(`generation ${generation}`, right - 14, 46);
-  ctx.fillText(`population ${population}`, right - 14, 64);
+function updateHud() {
+  lifeGeneration.textContent = generation.toLocaleString("en-US");
+  lifePopulation.textContent = population.toLocaleString("en-US");
 }
 
 function draw() {
@@ -244,7 +245,7 @@ function draw() {
   ctx.fill(newborns);
   ctx.globalAlpha = 1;
 
-  drawHud(colors);
+  updateHud();
 }
 
 function animate(currentTime) {
@@ -319,6 +320,15 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(setupCanvas, 150);
 });
 canvas.addEventListener("click", handleCanvasClick);
+patternButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    currentPattern = button.dataset.pattern;
+    patternButtons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+    if (!isEnabled()) return;
+    seedSimulation();
+    draw();
+  });
+});
 darkQuery.addEventListener("change", () => {
   if (!isEnabled()) return;
   buildBackgroundLayer();
