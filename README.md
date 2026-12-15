@@ -1,3 +1,4 @@
 # Sr. Hart - Portfolio
 
-![og](https://github.com/Angelfire/portfolio/assets/315504/799f2e34-c394-44af-b7eb-3f38d882c026)
+<img width="1200" height="630" alt="og" src="https://github.com/user-attachments/assets/0ce5aeb3-a4ff-47c5-98e8-1ccb312f4341" />
+
