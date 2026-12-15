@@ -68,8 +68,8 @@ const lifePopulation = document.getElementById("life-population");
 const patternButtons = lifeHud.querySelectorAll("[data-pattern]");
 
 const getColors = () => lifeColors[darkQuery.matches ? "dark" : "light"];
-const isEnabled = () => desktopQuery.matches;
-const shouldAnimate = () => isEnabled() && !reducedMotionQuery.matches;
+const isDesktop = () => desktopQuery.matches;
+const shouldAnimate = () => !reducedMotionQuery.matches;
 
 function seedPattern(originRow, originCol, pattern) {
   pattern.forEach((line, rowOffset) => {
@@ -104,7 +104,11 @@ function seedSimulation() {
   const centerRow = Math.floor(rows / 2);
   const centerCol = Math.floor(cols / 2);
 
-  if (currentPattern === "all") {
+  if (!isDesktop()) {
+    // The mobile strip is too small for the big patterns: start from a
+    // random soup instead (it reseeds itself whenever it dies out or loops).
+    for (let i = 0; i < grid.length; i += 1) grid[i] = Math.random() < 0.3 ? 1 : 0;
+  } else if (currentPattern === "all") {
     seedPattern(Math.max(2, centerRow - 12), Math.max(2, centerCol - 20), PATTERNS.gosperGliderGun);
     seedPattern(Math.max(2, centerRow - 2), Math.max(2, centerCol + 10), PATTERNS.rPentomino);
     seedPattern(Math.max(2, centerRow + 10), Math.max(2, centerCol - 8), PATTERNS.acorn);
@@ -215,7 +219,7 @@ function updateHud() {
 }
 
 function draw() {
-  if (!isEnabled() || !backgroundLayer) return;
+  if (!backgroundLayer) return;
 
   const colors = getColors();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -271,13 +275,10 @@ function syncAnimation() {
 }
 
 function setupCanvas() {
-  if (!isEnabled()) {
-    stopAnimation();
-    return;
-  }
-
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  // The canvas size comes from CSS: the full viewport on desktop, a short
+  // strip above the card on mobile.
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
   if (width === viewportWidth && height === viewportHeight && backgroundLayer) {
     syncAnimation();
     return;
@@ -288,8 +289,6 @@ function setupCanvas() {
   viewportHeight = height;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
 
   cols = Math.ceil(width / CELL_SIZE);
   rows = Math.ceil(height / CELL_SIZE);
@@ -324,13 +323,11 @@ patternButtons.forEach((button) => {
   button.addEventListener("click", () => {
     currentPattern = button.dataset.pattern;
     patternButtons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
-    if (!isEnabled()) return;
     seedSimulation();
     draw();
   });
 });
 darkQuery.addEventListener("change", () => {
-  if (!isEnabled()) return;
   buildBackgroundLayer();
   draw();
 });
@@ -535,7 +532,3 @@ async function initContributions() {
 }
 
 initContributions();
-
-// Footer year
-const yearEl = document.getElementById("current-year");
-if (yearEl) yearEl.textContent = String(new Date().getFullYear());
