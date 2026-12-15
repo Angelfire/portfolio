@@ -69,7 +69,7 @@ const patternButtons = lifeHud.querySelectorAll("[data-pattern]");
 
 const getColors = () => lifeColors[darkQuery.matches ? "dark" : "light"];
 const isDesktop = () => desktopQuery.matches;
-const shouldAnimate = () => !reducedMotionQuery.matches;
+const shouldAnimate = () => isDesktop() && !reducedMotionQuery.matches;
 
 function seedPattern(originRow, originCol, pattern) {
   pattern.forEach((line, rowOffset) => {
@@ -104,11 +104,7 @@ function seedSimulation() {
   const centerRow = Math.floor(rows / 2);
   const centerCol = Math.floor(cols / 2);
 
-  if (!isDesktop()) {
-    // The mobile strip is too small for the big patterns: start from a
-    // random soup instead (it reseeds itself whenever it dies out or loops).
-    for (let i = 0; i < grid.length; i += 1) grid[i] = Math.random() < 0.3 ? 1 : 0;
-  } else if (currentPattern === "all") {
+  if (currentPattern === "all") {
     seedPattern(Math.max(2, centerRow - 12), Math.max(2, centerCol - 20), PATTERNS.gosperGliderGun);
     seedPattern(Math.max(2, centerRow - 2), Math.max(2, centerCol + 10), PATTERNS.rPentomino);
     seedPattern(Math.max(2, centerRow + 10), Math.max(2, centerCol - 8), PATTERNS.acorn);
@@ -275,8 +271,12 @@ function syncAnimation() {
 }
 
 function setupCanvas() {
-  // The canvas size comes from CSS: the full viewport on desktop, a short
-  // strip above the card on mobile.
+  // Desktop only: on mobile the canvas is hidden and nothing runs.
+  if (!isDesktop()) {
+    stopAnimation();
+    return;
+  }
+
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (width === viewportWidth && height === viewportHeight && backgroundLayer) {

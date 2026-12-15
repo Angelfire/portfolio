@@ -81,15 +81,14 @@ p {
 /* ==========================================================================
      2. Layout & Components
      ========================================================================== */
-/* Mobile: a short strip of the simulation above the card */
+/* The simulation only runs on desktop, as a full-viewport background */
 #canvas {
-  display: block;
-  position: absolute;
+  display: none;
+  position: fixed;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 113px; /* 8 rows of 14px cells + the 1px border */
-  border-bottom: 1px solid var(--border);
+  width: 100vw;
+  height: 100vh;
 }
 
 /* Simulation HUD: stats + starting pattern picker (desktop only) */
@@ -149,11 +148,26 @@ p {
 
 .container {
   position: absolute;
-  top: 113px; /* right below the canvas strip */
   background-color: var(--bg);
   z-index: 10;
-  margin: 20px;
+  margin: 10px;
+  padding: 20px 14px;
+  border: 1px solid var(--border);
   max-width: 768px;
+}
+
+/* Mobile: the simulation doesn't run, so the same grid is painted with CSS
+   alone (one 14px tile: background, grid line and a faint dead cell). */
+@media (max-width: 767px) {
+  body {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Crect width='14' height='14' fill='%23e9e8e3'/%3E%3Cpath d='M0 0h14v1H1v13H0z' fill='rgba(40,40,30,.07)'/%3E%3Crect x='2' y='2' width='10' height='10' fill='%23b8b6ad' fill-opacity='.18'/%3E%3C/svg%3E") #e9e8e3;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body {
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Crect width='14' height='14' fill='%230a0a0a'/%3E%3Cpath d='M0 0h14v1H1v13H0z' fill='rgba(250,250,250,.08)'/%3E%3Crect x='2' y='2' width='10' height='10' fill='%232a2a2a' fill-opacity='.18'/%3E%3C/svg%3E") #0a0a0a;
+    }
+  }
 }
 
 /* Header */
@@ -167,17 +181,20 @@ p {
 
 .srhead {
   display: flex;
+  flex-wrap: wrap; /* on narrow screens the alias drops below the name */
   align-items: baseline;
   column-gap: 9px;
 }
 
 .sralias {
+  white-space: nowrap;
   font-size: 13px;
   color: var(--text-muted);
 }
 
 .srname {
   margin: 0;
+  white-space: nowrap;
   font-size: clamp(24px, 5vw, 32px);
   font-weight: 800;
   line-height: 1.1;
@@ -566,10 +583,7 @@ a {
      ========================================================================== */
 @media (min-width: 768px) {
   #canvas {
-    position: fixed;
-    width: 100vw;
-    height: 100vh;
-    border-bottom: 0;
+    display: block;
   }
 
   .contributions-wrapper {
@@ -598,7 +612,6 @@ a {
 
   /* Solid card over the simulation: no cells bleeding through the text */
   .container {
-    top: 0;
     margin: 32px;
     padding: 32px;
     background-color: var(--bg);
