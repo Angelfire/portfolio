@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preload" as="font" type="font/woff2" crossorigin
         href="https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono:vf@5.2.8/latin-wght-normal.woff2" />
-    <link rel="stylesheet" href="./style.css?v=1.4.2" />
+    <link rel="stylesheet" href="./style.css?v=1.5.0" />
     <meta property="og:title" content="Andrés Bedoya - Sr. Hart" />
     <meta property="og:site_name" content="SrHart" />
     <meta property="og:url" content="https://srhart.co/" />
@@ -30,11 +30,27 @@
     <meta name="twitter:description" content="A little more about me, Andrés Bedoya - Javascript Software Engineer" />
     <meta name="twitter:image" content="https://srhart.co/images/og.png" />
     <meta name="twitter:image:alt" content="Andrés Bedoya - Sr. Hart" />
-    <script type="module" src="./script.js?v=1.4.2"></script>
+    <script type="module" src="./script.js?v=1.5.0"></script>
 </head>
 
 <body>
     <canvas id="canvas" aria-hidden="true"></canvas>
+    <aside class="life-hud" aria-label="Game of Life">
+        <p class="life-stats">
+            <span>generation <b id="life-generation">0</b></span>
+            <span>population <b id="life-population">0</b></span>
+        </p>
+        <div class="life-patterns" role="group" aria-label="Starting pattern">
+            <button type="button" data-pattern="all" aria-pressed="true"
+                title="All three patterns at once">all</button>
+            <button type="button" data-pattern="gosperGliderGun" aria-pressed="false"
+                title="Gosper glider gun: fires a new glider every 30 generations">glider gun</button>
+            <button type="button" data-pattern="rPentomino" aria-pressed="false"
+                title="R-pentomino: 5 cells that take 1103 generations to settle">r-pentomino</button>
+            <button type="button" data-pattern="acorn" aria-pressed="false"
+                title="Acorn: 7 cells that take 5206 generations to settle">acorn</button>
+        </div>
+    </aside>
     <div class="container">
         <header>
             <div class="srheader">
