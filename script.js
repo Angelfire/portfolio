@@ -16,19 +16,23 @@ const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
 
 const lifeColors = {
   light: {
-    bg: "#ffffff",
-    cell: "#1f2937",
-    fading: "#94a3b8",
-    grid: "rgba(15, 23, 42, 0.08)",
-    hudBg: "rgba(255, 255, 255, 0.88)",
-    hudText: "#1f2937",
+    bg: "#e9e8e3",
+    cell: "#3a3d38",
+    newborn: "#1f6aa8",
+    fading: "#b8b6ad",
+    grid: "rgba(40, 40, 30, 0.07)",
+    hudBg: "#f4f3ef",
+    hudBorder: "#d6d4cc",
+    hudText: "#23231f",
   },
   dark: {
     bg: "#0a0a0a",
     cell: "#fafafa",
+    newborn: "#5aa9e6",
     fading: "#2a2a2a",
     grid: "rgba(250, 250, 250, 0.08)",
-    hudBg: "rgba(10, 10, 10, 0.88)",
+    hudBg: "#0a0a0a",
+    hudBorder: "#2e2e2e",
     hudText: "#fafafa",
   },
 };
@@ -96,6 +100,7 @@ function hashGrid() {
 
 function seedSimulation() {
   grid.fill(0);
+  nextGrid.fill(0);
   const centerRow = Math.floor(rows / 2);
   const centerCol = Math.floor(cols / 2);
 
@@ -192,17 +197,20 @@ function buildBackgroundLayer() {
 function drawHud(colors) {
   const panelWidth = 168;
   const panelHeight = 62;
-  const right = viewportWidth - 16;
+  const right = viewportWidth - 32;
 
   ctx.fillStyle = colors.hudBg;
-  ctx.fillRect(right - panelWidth, 16, panelWidth, panelHeight);
+  ctx.fillRect(right - panelWidth, 32, panelWidth, panelHeight);
+  ctx.strokeStyle = colors.hudBorder;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(right - panelWidth + 0.5, 32.5, panelWidth - 1, panelHeight - 1);
 
   ctx.fillStyle = colors.hudText;
   ctx.font = '12px "JetBrains Mono Variable", monospace';
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText(`generation ${generation}`, right - 12, 28);
-  ctx.fillText(`population ${population}`, right - 12, 46);
+  ctx.fillText(`generation ${generation}`, right - 14, 46);
+  ctx.fillText(`population ${population}`, right - 14, 64);
 }
 
 function draw() {
@@ -214,21 +222,26 @@ function draw() {
 
   const dpr = window.devicePixelRatio || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.globalAlpha = 0.9;
-  ctx.fillStyle = colors.cell;
-  ctx.beginPath();
+  // After a step, `nextGrid` holds the previous generation, so cells alive now
+  // but dead before are newborns: paint those in the accent color.
+  const survivors = new Path2D();
+  const newborns = new Path2D();
   for (let i = 0; i < grid.length; i += 1) {
     if (!grid[i]) continue;
     const row = Math.floor(i / cols);
     const col = i - row * cols;
-    ctx.rect(
+    (nextGrid[i] ? survivors : newborns).rect(
       col * CELL_SIZE + CELL_INSET,
       row * CELL_SIZE + CELL_INSET,
       CELL_SIZE - CELL_INSET * 2,
       CELL_SIZE - CELL_INSET * 2,
     );
   }
-  ctx.fill();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = colors.cell;
+  ctx.fill(survivors);
+  ctx.fillStyle = colors.newborn;
+  ctx.fill(newborns);
   ctx.globalAlpha = 1;
 
   drawHud(colors);
@@ -319,94 +332,195 @@ setupCanvas();
 // ==========================================================================
 // GitHub Contributions Graph
 // ==========================================================================
-const GITHUB_USERNAME = "angelfire";
-const WEEKS_TO_SHOW = 52;
+const contribWrapper = document.querySelector(".contributions-wrapper");
+const contribGraph = document.getElementById("contributions-graph");
+const contribMonths = document.getElementById("contributions-months");
+const contribCount = document.getElementById("contributions-count");
+const contribCaption = document.getElementById("contributions-caption");
+const contribTooltip = document.getElementById("contributions-tooltip");
+const contribRing = document.getElementById("contributions-ring");
+const legendButtons = [...document.querySelectorAll(".contributions-legend button")];
 
-// Local YYYY-MM-DD (toISOString() would shift the date for UTC+ visitors).
-function toDateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+// Dates come from GitHub as YYYY-MM-DD; read and print them in UTC so the
+// visitor's timezone can never shift a day.
+const utcFormat = (options) => new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
+const dayFormat = utcFormat({ month: "short", day: "numeric", year: "numeric" });
+const monthShortFormat = utcFormat({ month: "short" });
+const monthLongFormat = utcFormat({ month: "long", year: "numeric" });
+
+let contribDays = [];
+let contribTotal = 0;
+
+const toUtcDate = (key) => new Date(`${key}T00:00:00Z`);
+const plural = (n, word) => `${word}${n === 1 ? "" : "s"}`;
+
+async function fetchContributions() {
+  const res = await fetch("/contributions-cache.json", { cache: "no-cache" });
+  if (!res.ok) throw new Error(`Failed to load contributions: ${res.status}`);
+  const payload = await res.json();
+  if (!Array.isArray(payload?.data?.weeks)) throw new Error("Unexpected cache format");
+  return payload.data;
 }
 
-async function fetchContributions(username) {
-  try {
-    const cachedRes = await fetch("/contributions-cache.json", { cache: "no-cache" });
-    if (cachedRes.ok) {
-      const cachedPayload = await cachedRes.json();
-      if (cachedPayload?.data) return cachedPayload.data;
-    }
-  } catch {
-    // Fall through to the live API.
+function setCaption(value, text) {
+  contribCount.textContent = value.toLocaleString("en-US");
+  contribCaption.textContent = text;
+}
+
+// focus: null | { kind: "month", key, label } | { kind: "level", level }
+function setFocus(focus) {
+  for (const day of contribDays) {
+    const dimmed =
+      focus?.kind === "month" ? day.month !== focus.key
+      : focus?.kind === "level" ? day.level !== focus.level
+      : false;
+    day.el.classList.toggle("is-dim", dimmed);
+  }
+  for (const label of contribMonths.children) {
+    label.classList.toggle("is-dim", focus?.kind === "month" && label.dataset.month !== focus.key);
+  }
+  for (const button of legendButtons) {
+    button.classList.toggle("is-active", focus?.kind === "level" && Number(button.dataset.level) === focus.level);
   }
 
-  const apiRes = await fetch(`https://github-contributions-api.jogruber.de/v4/${username}`);
-  if (!apiRes.ok) throw new Error("Failed to fetch contributions");
-  return apiRes.json();
+  if (focus?.kind === "month") {
+    const sum = contribDays.reduce((total, day) => total + (day.month === focus.key ? day.count : 0), 0);
+    setCaption(sum, `${plural(sum, "contribution")} in ${focus.label}`);
+  } else if (focus?.kind === "level") {
+    const days = contribDays.filter((day) => day.level === focus.level).length;
+    setCaption(days, focus.level === 0 ? `${plural(days, "day")} with no contributions` : `${plural(days, "day")} at level ${focus.level} of 4`);
+  } else {
+    setCaption(contribTotal, `${plural(contribTotal, "contribution")} in the last year`);
+  }
 }
 
-function renderContributionsGraph(data) {
-  const graph = document.getElementById("contributions-graph");
-  const summary = document.getElementById("contributions-summary");
-  if (!graph) return;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayKey = toDateKey(today);
-
-  // The grid starts on the Sunday WEEKS_TO_SHOW weeks ago.
-  const startDate = new Date(today);
-  startDate.setDate(startDate.getDate() - startDate.getDay() - (WEEKS_TO_SHOW - 1) * 7);
-
-  const contribMap = new Map(data.contributions.map((entry) => [entry.date, entry]));
-  const dateFormatter = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
+function renderMonths(weeks) {
+  const labels = [];
+  weeks.forEach((week, col) => {
+    const key = week[0].date.slice(0, 7);
+    if (labels.at(-1)?.key !== key) labels.push({ key, col, date: toUtcDate(week[0].date) });
   });
 
+  // A month needs at least 4 columns before the next label, or the labels touch on phones.
+  const visible = labels.filter((label, i) => (labels[i + 1]?.col ?? Infinity) - label.col >= 4);
+
+  contribMonths.replaceChildren(
+    ...visible.map((label, i) => {
+      const button = document.createElement("button");
+      const nextCol = visible[i + 1]?.col ?? weeks.length;
+      const long = monthLongFormat.format(label.date);
+      button.type = "button";
+      button.className = "contrib-month";
+      button.dataset.month = label.key;
+      button.textContent = monthShortFormat.format(label.date);
+      button.setAttribute("aria-label", `Show contributions in ${long}`);
+      button.style.gridColumn = `${label.col + 1} / ${nextCol + 1}`;
+      const focusMonth = () => setFocus({ kind: "month", key: label.key, label: long });
+      button.addEventListener("pointerenter", focusMonth);
+      button.addEventListener("focus", focusMonth);
+      button.addEventListener("pointerleave", () => setFocus(null));
+      button.addEventListener("blur", () => setFocus(null));
+      return button;
+    }),
+  );
+}
+
+function renderContributionsGraph({ total, weeks }) {
+  contribTotal = total;
+  contribDays = [];
   const fragment = document.createDocumentFragment();
-  let totalContributions = 0;
 
-  for (let i = 0; i < WEEKS_TO_SHOW * 7; i += 1) {
-    const cellDate = new Date(startDate);
-    cellDate.setDate(startDate.getDate() + i);
-    const dateKey = toDateKey(cellDate);
-    const cell = document.createElement("div");
-
-    if (dateKey > todayKey) {
-      cell.className = "contrib-cell is-future";
-      cell.dataset.level = "0";
-    } else {
-      const entry = contribMap.get(dateKey);
-      const count = entry?.count ?? 0;
-      totalContributions += count;
-      cell.className = "contrib-cell contrib-tooltip";
-      cell.dataset.level = String(entry?.level ?? 0);
-      cell.dataset.tooltip = `${count} contribution${count === 1 ? "" : "s"} on ${dateFormatter.format(cellDate)}`;
+  weeks.forEach((week, col) => {
+    for (const day of week) {
+      const date = toUtcDate(day.date);
+      const el = document.createElement("span");
+      el.className = "contrib-cell";
+      el.dataset.level = String(day.level);
+      el.dataset.index = String(contribDays.length);
+      el.style.gridColumn = String(col + 1);
+      el.style.gridRow = String(date.getUTCDay() + 1);
+      contribDays.push({ ...day, date, month: day.date.slice(0, 7), el });
+      fragment.appendChild(el);
     }
+  });
 
-    fragment.appendChild(cell);
-  }
+  contribWrapper.style.setProperty("--weeks", weeks.length);
+  contribGraph.replaceChildren(fragment);
+  renderMonths(weeks);
+  contribGraph.setAttribute(
+    "aria-label",
+    `GitHub contributions graph: ${total.toLocaleString("en-US")} ${plural(total, "contribution")} in the last year`,
+  );
+  setFocus(null);
+}
 
-  graph.style.setProperty("--weeks", WEEKS_TO_SHOW);
-  graph.replaceChildren(fragment);
+// One tooltip and one hover ring for the whole graph, positioned in JS so the
+// tooltip can be clamped inside the graph and opened with a tap on touch screens.
+function showTooltip(cell) {
+  const day = contribDays[Number(cell.dataset.index)];
+  if (!day) return;
 
-  const summaryText = `${totalContributions.toLocaleString("en-US")} contributions in the last year`;
-  graph.setAttribute("aria-label", `GitHub contributions graph: ${summaryText}`);
-  if (summary) summary.textContent = summaryText;
+  const frame = contribWrapper.getBoundingClientRect();
+  const box = cell.getBoundingClientRect();
+  const centerX = box.left + box.width / 2 - frame.left;
+  const wasHidden = contribTooltip.hidden;
+
+  contribTooltip.textContent =
+    day.count === 0
+      ? `No contributions on ${dayFormat.format(day.date)}`
+      : `${day.count.toLocaleString("en-US")} ${plural(day.count, "contribution")} on ${dayFormat.format(day.date)}`;
+  contribTooltip.hidden = false;
+  contribRing.hidden = false;
+
+  const half = contribTooltip.offsetWidth / 2;
+  const tipX = Math.min(Math.max(centerX, half), frame.width - half);
+
+  // Appear in place the first time; glide between cells afterwards.
+  for (const el of [contribTooltip, contribRing]) el.classList.toggle("is-entering", wasHidden);
+
+  contribTooltip.style.setProperty("--x", `${tipX}px`);
+  contribTooltip.style.setProperty("--y", `${box.top - frame.top}px`);
+  contribTooltip.style.setProperty("--arrow", `${centerX - tipX}px`);
+  contribRing.style.setProperty("--x", `${box.left - frame.left - 2}px`);
+  contribRing.style.setProperty("--y", `${box.top - frame.top - 2}px`);
+  contribRing.style.setProperty("--size", `${box.width + 4}px`);
+}
+
+function hideTooltip() {
+  contribTooltip.hidden = true;
+  contribRing.hidden = true;
+}
+
+const cellFromEvent = (event) => event.target.closest?.(".contrib-cell[data-index]");
+
+contribGraph.addEventListener("pointerover", (event) => {
+  const cell = cellFromEvent(event);
+  if (cell) showTooltip(cell);
+});
+contribGraph.addEventListener("pointerleave", (event) => {
+  // Touch fires pointerleave right after the tap that opened the tooltip.
+  if (event.pointerType !== "touch") hideTooltip();
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!cellFromEvent(event)) hideTooltip();
+});
+window.addEventListener("resize", hideTooltip);
+
+for (const button of legendButtons) {
+  const focusLevel = () => setFocus({ kind: "level", level: Number(button.dataset.level) });
+  button.addEventListener("pointerenter", focusLevel);
+  button.addEventListener("focus", focusLevel);
+  button.addEventListener("pointerleave", () => setFocus(null));
+  button.addEventListener("blur", () => setFocus(null));
 }
 
 async function initContributions() {
-  const graph = document.getElementById("contributions-graph");
   try {
-    renderContributionsGraph(await fetchContributions(GITHUB_USERNAME));
+    renderContributionsGraph(await fetchContributions());
   } catch {
-    if (graph) {
-      graph.innerHTML = '<p class="contributions-loading">Could not load contributions</p>';
-      graph.setAttribute("aria-label", "GitHub contributions graph unavailable");
-    }
+    contribGraph.innerHTML = '<p class="contributions-loading">Could not load contributions</p>';
+    contribGraph.setAttribute("aria-label", "GitHub contributions graph unavailable");
+    contribCaption.textContent = "";
   }
 }
 

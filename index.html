@@ -11,12 +11,12 @@
     <link rel="apple-touch-icon" sizes="512x512" href="./images/icon-512x512.png" />
     <meta name="description" content="A little more about me, Andrés Bedoya - Javascript Software Engineer" />
     <meta name="keywords" content="Andres Bedoya, React, JavaScript, NextJS, Astro, HTML, CSS, Tailwind" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preload" as="font" type="font/woff2" crossorigin
         href="https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono:vf@5.2.8/latin-wght-normal.woff2" />
-    <link rel="stylesheet" href="./style.css?v=1.2.0" />
+    <link rel="stylesheet" href="./style.css?v=1.4.2" />
     <meta property="og:title" content="Andrés Bedoya - Sr. Hart" />
     <meta property="og:site_name" content="SrHart" />
     <meta property="og:url" content="https://srhart.co/" />
@@ -30,7 +30,7 @@
     <meta name="twitter:description" content="A little more about me, Andrés Bedoya - Javascript Software Engineer" />
     <meta name="twitter:image" content="https://srhart.co/images/og.png" />
     <meta name="twitter:image:alt" content="Andrés Bedoya - Sr. Hart" />
-    <script type="module" src="./script.js?v=1.2.0"></script>
+    <script type="module" src="./script.js?v=1.4.2"></script>
 </head>
 
 <body>
@@ -87,13 +87,37 @@
             </section>
             <section class="srcontributions">
                 <h2>Contributions</h2>
-                <div class="contributions-wrapper">
-                    <div id="contributions-graph" class="contributions-graph" role="img"
-                        aria-label="GitHub contributions graph">
-                        <p class="contributions-loading">Loading contributions...</p>
+                <figure class="contributions">
+                    <div class="contributions-wrapper">
+                        <div class="contributions-months" id="contributions-months"></div>
+                        <div id="contributions-graph" class="contributions-graph" role="img"
+                            aria-label="GitHub contributions graph">
+                            <p class="contributions-loading">Loading contributions...</p>
+                        </div>
+                        <span class="contrib-ring" id="contributions-ring" aria-hidden="true" hidden></span>
+                        <div class="contrib-tip" id="contributions-tooltip" aria-hidden="true" hidden></div>
                     </div>
-                </div>
-                <p class="contributions-summary" id="contributions-summary"></p>
+                    <div class="contributions-meta">
+                        <figcaption class="contributions-summary">
+                            <strong id="contributions-count"></strong>
+                            <span id="contributions-caption"></span>
+                        </figcaption>
+                        <div class="contributions-legend">
+                            <span aria-hidden="true">less</span>
+                            <button type="button" class="contrib-cell" data-level="0"
+                                aria-label="Highlight days with no contributions"></button>
+                            <button type="button" class="contrib-cell" data-level="1"
+                                aria-label="Highlight level 1 days"></button>
+                            <button type="button" class="contrib-cell" data-level="2"
+                                aria-label="Highlight level 2 days"></button>
+                            <button type="button" class="contrib-cell" data-level="3"
+                                aria-label="Highlight level 3 days"></button>
+                            <button type="button" class="contrib-cell" data-level="4"
+                                aria-label="Highlight level 4 days"></button>
+                            <span aria-hidden="true">more</span>
+                        </div>
+                    </div>
+                </figure>
             </section>
         </main>
         <footer class="srfooter">
@@ -104,7 +128,6 @@
             </div>
             <div class="srfooter-right">
                 <p><span id="current-year">2026</span> @Copyleft - All Wrongs Reserved - ◉_◉ Sr. Hart</p>
-                <div class="palette" aria-hidden="true"></div>
             </div>
         </footer>
     </div>

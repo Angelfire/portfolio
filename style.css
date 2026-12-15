@@ -20,26 +20,21 @@
 :root {
   color-scheme: light dark;
 
-  --bg: light-dark(#ffffff, #0a0a0a);
-  --bg-overlay: light-dark(rgba(255, 255, 255, 0.9), rgba(10, 10, 10, 0.9));
-  --text: light-dark(#000000, #fafafa);
-  --text-muted: light-dark(#666666, #c9c9c9);
-  --border: light-dark(darkgrey, #3a3a3a);
-  --link: light-dark(#000000, #fafafa);
-  --contrib-empty: light-dark(#ebedf0, #161616);
-  --contrib-l1: light-dark(#9be9a8, #0e4429);
-  --contrib-l2: light-dark(#40c463, #006d32);
-  --contrib-l3: light-dark(#30a14e, #26a641);
-  --contrib-l4: light-dark(#216e39, #39d353);
-  --tooltip-bg: light-dark(#24292f, #111111);
-  --tooltip-text: light-dark(#ffffff, #fafafa);
-  --equalizer: light-dark(#2378bf, #fafafa);
-  --palette-a: light-dark(hsla(0, 0%, 0%, 0.1), hsla(0, 0%, 100%, 0.1));
-  --palette-b: light-dark(hsla(0, 0%, 0%, 0.2), hsla(0, 0%, 100%, 0.2));
-  --palette-c: light-dark(hsla(0, 0%, 0%, 0.3), hsla(0, 0%, 100%, 0.3));
-  --palette-d: light-dark(hsla(0, 0%, 0%, 0.4), hsla(0, 0%, 100%, 0.4));
-  --palette-e: light-dark(hsla(0, 0%, 0%, 0.5), hsla(0, 0%, 100%, 0.5));
-  --palette-f: light-dark(hsla(0, 0%, 0%, 0.7), hsla(0, 0%, 100%, 0.7));
+  /* Light mode uses warm, low-contrast paper tones instead of pure white */
+  --bg: light-dark(#f4f3ef, #0a0a0a);
+  --text: light-dark(#23231f, #fafafa);
+  --text-muted: light-dark(#5f5e58, #c9c9c9);
+  --border: light-dark(#d6d4cc, #2e2e2e);
+  --link: light-dark(#23231f, #fafafa);
+  --accent: light-dark(#1f6aa8, #5aa9e6);
+  --contrib-empty: light-dark(#e4e2db, #171717);
+  --contrib-l1: color-mix(in srgb, var(--accent) 30%, var(--bg));
+  --contrib-l2: color-mix(in srgb, var(--accent) 55%, var(--bg));
+  --contrib-l3: color-mix(in srgb, var(--accent) 80%, var(--bg));
+  --contrib-l4: var(--accent);
+  --tooltip-bg: var(--text);
+  --tooltip-text: var(--bg);
+  --equalizer: var(--accent);
 }
 
 * {
@@ -63,7 +58,7 @@ svg {
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: monospace;
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text);
@@ -96,7 +91,7 @@ p {
 
 .container {
   position: absolute;
-  background-color: var(--bg-overlay);
+  background-color: var(--bg);
   z-index: 10;
   margin: 20px;
   max-width: 768px;
@@ -118,20 +113,26 @@ p {
 }
 
 .sralias {
-  font-size: smaller;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .srname {
-  font-size: x-large;
-  font-weight: bold;
+  margin: 0;
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   text-transform: uppercase;
 }
 
 .srsubtitle {
-  font-size: large;
-  font-weight: bold;
-  margin: 0;
+  margin: 10px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  color: var(--accent);
 }
 
 /* Content */
@@ -140,21 +141,41 @@ section {
 }
 
 h2 {
-  margin-block: 1em;
-  font-weight: bold;
-  font-family: "JetBrains Mono Variable", monospace;
-  font-size: larger;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 0 16px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  color: var(--text-muted);
+
+  &::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    background: var(--accent);
+  }
 }
 
 a {
   color: var(--link);
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
   text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1px;
+  transition: color 0.15s;
 
   &:hover {
+    color: var(--accent);
     text-decoration-thickness: 2px;
   }
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 /* Description */
@@ -165,7 +186,9 @@ a {
 }
 
 .srlocation {
+  margin-top: 2px;
   font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* Now Playing */
@@ -184,18 +207,55 @@ a {
   }
 }
 
-.contributions-graph {
+.contributions {
+  margin: 0;
+}
+
+/* Shared column grid for the month labels and the cells: one column per week,
+   filling the container's full content width. */
+.contributions-wrapper {
   --cell-gap: 1px;
-  /* Fit 52 weeks inside the viewport minus the 20px container margins */
-  --cell-size: min(
-    5.5px,
-    calc((100vw - 40px - (var(--weeks, 52) - 1) * var(--cell-gap)) / var(--weeks, 52))
-  );
+  position: relative;
+}
+
+.contributions-months,
+.contributions-graph {
   display: grid;
-  grid-template-columns: repeat(var(--weeks, 52), var(--cell-size));
-  grid-template-rows: repeat(7, var(--cell-size));
-  gap: var(--cell-gap);
-  grid-auto-flow: column;
+  grid-template-columns: repeat(var(--weeks, 53), minmax(0, 1fr));
+  column-gap: var(--cell-gap);
+}
+
+.contributions-months {
+  min-height: 1.5em;
+  margin-bottom: 4px;
+}
+
+.contrib-month {
+  grid-row: 1;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: default;
+  transition: opacity 0.15s, color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text);
+  }
+
+  &.is-dim {
+    opacity: 0.35;
+  }
+}
+
+.contributions-graph {
+  grid-template-rows: repeat(7, auto);
+  row-gap: var(--cell-gap);
 }
 
 .contributions-loading {
@@ -208,10 +268,15 @@ a {
 }
 
 .contrib-cell {
-  width: var(--cell-size);
-  height: var(--cell-size);
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: 2px;
   background-color: var(--contrib-empty);
+  transition: opacity 0.15s;
+
+  &.is-dim {
+    opacity: 0.15;
+  }
 }
 
 .contrib-cell[data-level="1"] {
@@ -230,35 +295,95 @@ a {
   background-color: var(--contrib-l4);
 }
 
-.contrib-cell.is-future {
-  opacity: 0.3;
-}
-
-.contributions-summary {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 8px;
-}
-
-.contrib-tooltip {
-  position: relative;
-  cursor: default;
-}
-
-.contrib-tooltip:hover::after {
-  content: attr(data-tooltip);
+/* Hover ring + tooltip: positioned from JS through --x / --y */
+.contrib-ring,
+.contrib-tip {
   position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+
+  &.is-entering {
+    transition: none;
+  }
+}
+
+.contrib-ring {
+  width: var(--size);
+  height: var(--size);
+  border: 1.5px solid var(--text);
+  border-radius: 4px;
+  transform: translate(var(--x), var(--y));
+}
+
+.contrib-tip {
+  z-index: 20;
+  padding: 4px 8px;
+  border-radius: 6px;
   background: var(--tooltip-bg);
   color: var(--tooltip-text);
-  padding: 4px 8px;
-  border-radius: 4px;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  z-index: 20;
-  pointer-events: none;
+  transform: translate(calc(var(--x) - 50%), calc(var(--y) - 100% - 8px));
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: calc(50% + var(--arrow, 0px));
+    margin-left: -5px;
+    border: 5px solid transparent;
+    border-top-color: var(--tooltip-bg);
+  }
+}
+
+.contributions-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.contributions-summary strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.contributions-legend {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+
+  /* 18px hit area around a 12px swatch */
+  button {
+    width: 18px;
+    padding: 3px;
+    border: 0;
+    border-radius: 4px;
+    background-clip: content-box;
+    cursor: pointer;
+    transition: transform 0.15s;
+
+    &:hover,
+    &.is-active {
+      transform: scale(1.2);
+    }
+  }
+
+  span:first-child {
+    margin-right: 4px;
+  }
+
+  span:last-child {
+    margin-left: 4px;
+  }
 }
 
 .equalizer {
@@ -342,33 +467,6 @@ a {
   }
 }
 
-.palette {
-  display: none;
-  height: 6px;
-  --stops: 6;
-  --a: var(--palette-a);
-  --b: var(--palette-b);
-  --c: var(--palette-c);
-  --d: var(--palette-d);
-  --e: var(--palette-e);
-  --f: var(--palette-f);
-  width: calc(var(--stops) * 24px);
-  background-image: linear-gradient(
-    to right,
-    var(--a) calc(100% / var(--stops)),
-    var(--b) calc(100% / var(--stops)),
-    var(--b) calc(100% / var(--stops) * 2),
-    var(--c) calc(100% / var(--stops) * 2),
-    var(--c) calc(100% / var(--stops) * 3),
-    var(--d) calc(100% / var(--stops) * 3),
-    var(--d) calc(100% / var(--stops) * 4),
-    var(--e) calc(100% / var(--stops) * 4),
-    var(--e) calc(100% / var(--stops) * 5),
-    var(--f) calc(100% / var(--stops) * 5),
-    var(--f) 100%
-  );
-}
-
 /* ==========================================================================
      3. Media Queries
      ========================================================================== */
@@ -377,9 +475,12 @@ a {
     display: block;
   }
 
-  .contributions-graph {
-    --cell-size: 11px;
-    --cell-gap: 2px;
+  .contributions-wrapper {
+    --cell-gap: 3px;
+  }
+
+  .contrib-month {
+    font-size: 11px;
   }
 
   .srfooter {
@@ -392,15 +493,13 @@ a {
     }
   }
 
-  .palette {
-    display: block;
-  }
-}
-
-@media (min-width: 1024px) {
+  @media (min-width: 768px) {
+  /* Solid card over the simulation: no cells bleeding through the text */
   .container {
-    margin-right: 0;
-    padding: 20px;
+    margin: 32px;
+    padding: 32px;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
   }
 }
 
@@ -408,6 +507,14 @@ a {
   .equalizer .bar,
   .animate-blink {
     animation: none;
+  }
+
+  .contrib-cell,
+  .contrib-ring,
+  .contrib-tip,
+  .contrib-month,
+  .contributions-legend button {
+    transition: none;
   }
 }
 
